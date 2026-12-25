@@ -1,0 +1,71 @@
+# Runs the paper-trading bot continuously on GitHub Actions.
+# A single job may run at most 6 hours, so each run exits cleanly after 5h50m (backing up all records to Telegram)
+# and starts the next run, which restores them. The chain never stops, so the bot is always alive - no dependence
+# on GitHub's (unreliable) scheduled trigger, and Telegram commands work day and night. The bot itself only trades
+# during market hours; outside them it just idles.
+name: Paper trading bot
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "5 3 * * *"     # 08:35 IST daily - safety net that restarts the chain if it ever dies
+    - cron: "5 15 * * *"    # 20:35 IST daily - second safety net
+
+concurrency:
+  group: signal-board        # only ever one bot at a time; extra triggers queue, they do not overlap
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write             # lets a run start the next run
+
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      TZ: Asia/Kolkata
+      BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+      CHAT_IDS: ${{ secrets.CHAT_IDS }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      STRATEGY_CONFIG: ${{ secrets.STRATEGY_CONFIG }}
+      BACKUP_TO_TELEGRAM: "1"
+      PAPER_SYMBOLS: NIFTY
+      PAPER_CAPITAL: "100000"
+      RUN_MAX_MIN: "350"       # exit cleanly after 5 h 50 min (under the 6 h job limit)
+      RUN_HANDOFF_AT: "08:56"  # fresh run before the open -> next handover ~14:50, after new entries stop
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: dashboard/requirements.txt
+
+      - name: Install
+        run: pip install -r dashboard/requirements.txt
+
+      - name: Run the bot
+        id: bot
+        run: python dashboard/app.py
+
+      - name: Keep the chain going
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Don't start a second run if one is already queued/waiting (that would multiply runs).
+          pending=$(gh run list --workflow bot.yml --status queued  --json databaseId -q 'length')
+          waiting=$(gh run list --workflow bot.yml --status waiting --json databaseId -q 'length')
+          if [ "${pending:-0}" -gt 0 ] || [ "${waiting:-0}" -gt 0 ]; then
+            echo "A run is already queued - not starting another."
+            exit 0
+          fi
+          # If this run exited almost immediately it probably crashed - slow the chain so it can't tight-loop.
+          if [ "${{ steps.bot.outcome }}" != "success" ]; then
+            echo "Bot exited abnormally - waiting 2 min before restarting."
+            sleep 120
+          fi
+          gh workflow run bot.yml --ref "${GITHUB_REF_NAME}"

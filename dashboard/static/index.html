@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Options Signal Board</title>
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --line:#2a3342; --text:#e6edf3; --muted:#8b98a9;
+    --green:#22c55e; --green-bg:rgba(34,197,94,.12); --red:#ef4444; --red-bg:rgba(239,68,68,.12);
+    --amber:#f59e0b; --amber-bg:rgba(245,158,11,.12); --blue:#60a5fa;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+  header h1{font-size:17px;margin:0 8px 0 0}
+  .tabs{display:flex;gap:4px;margin-right:10px}
+  .tab{padding:6px 14px;border-radius:6px;cursor:pointer;color:var(--muted);border:1px solid transparent}
+  .tab.on{background:var(--panel2);color:var(--text);border-color:var(--line)}
+  select,input,button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:inherit}
+  button,a.btn{cursor:pointer} button:hover{border-color:var(--blue)}
+  a.btn{color:var(--text);text-decoration:none;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font-size:12px}
+  .grow{flex:1} .muted{color:var(--muted)} .small{font-size:12px}
+  main{padding:16px 18px;display:grid;gap:16px;max-width:1500px;margin:0 auto}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-width:0}
+  .card h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .row{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+  .grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px}
+  .grid2{display:grid;grid-template-columns:1.1fr .9fr;gap:16px}
+  @media(max-width:1100px){.grid3,.grid2{grid-template-columns:1fr}}
+  .stat{min-width:120px} .stat b{display:block;font-size:20px} .stat span{color:var(--muted);font-size:12px}
+  .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:600;font-size:12px}
+  .CALL,.BULLISH{color:var(--green);background:var(--green-bg)} .PUT,.BEARISH{color:var(--red);background:var(--red-bg)}
+  .WAIT,.NOTRADE,.NEUTRAL{color:var(--amber);background:var(--amber-bg)}
+  .STRONG{color:var(--green)} .MODERATE{color:var(--amber)} .WEAK{color:var(--muted)}
+  .verdict{display:grid;grid-template-columns:270px 1fr;gap:18px}
+  @media(max-width:900px){.verdict{grid-template-columns:1fr}}
+  .big{font-size:30px;font-weight:800;letter-spacing:.5px}
+  .bar{height:8px;background:var(--panel2);border-radius:5px;overflow:hidden;margin:6px 0}
+  .bar i{display:block;height:100%}
+  table{width:100%;border-collapse:collapse}
+  td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:500;font-size:12px;white-space:nowrap}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .scroll{max-height:420px;overflow:auto}
+  .levels{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+  .lv{background:var(--panel2);border-radius:8px;padding:8px;text-align:center}
+  .lv span{display:block;font-size:11px;color:var(--muted)} .lv b{font-size:15px} .lv em{display:block;font-style:normal;font-size:12px;margin-top:2px}
+  .lv.e{outline:1px solid var(--blue)} .lv.s b{color:var(--red)} .lv.t b{color:var(--green)}
+  .opt{background:var(--panel2);border-radius:8px;padding:10px;margin-top:8px}
+  .opt .sym{font-size:18px;font-weight:700}
+  ul{margin:6px 0 0;padding-left:18px} li{margin:2px 0}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:13px}
+  .kv>span:nth-child(odd){color:var(--muted)}
+  .pos{color:var(--green)} .neg{color:var(--red)}
+  #err{display:none;background:var(--red-bg);color:#fecaca;border:1px solid var(--red);border-radius:8px;padding:10px}
+  .charts{display:grid;gap:6px} .chart{height:300px} .chart.sm{height:130px}
+  .banner{padding:8px 12px;border-radius:8px;background:var(--amber-bg);color:#fde68a;font-size:13px}
+  .banner.ok{background:var(--green-bg);color:#bbf7d0}
+  .timing{font-size:13px;margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+  .timing div{margin:3px 0}
+  .hidden{display:none !important}
+  footer{color:var(--muted);font-size:12px;text-align:center;padding:10px 18px 24px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--muted)}
+  .dot.live{background:var(--green);box-shadow:0 0 6px var(--green)}
+.btn-close { background: #c0392b; color: #fff; border: 0; border-radius: 6px; padding: 6px 10px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+.btn-close:disabled { opacity: .6; cursor: default; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📊 Options Signal Board</h1>
+  <div class="tabs">
+    <div class="tab on" data-tab="signals">Signals</div>
+    <div class="tab" data-tab="paper">Paper Trading</div>
+    <div class="tab" data-tab="news">News & AI</div>
+  </div>
+  <span id="sigControls" class="row" style="gap:8px">
+    <select id="sym">
+      <option>NIFTY</option><option>BANKNIFTY</option><option>FINNIFTY</option><option>MIDCPNIFTY</option>
+      <option>RELIANCE</option><option>HDFCBANK</option><option>ICICIBANK</option><option>INFY</option>
+      <option>TCS</option><option>SBIN</option><option>AXISBANK</option>
+    </select>
+    <input id="custom" placeholder="Any F&O stock..." size="14">
+    <select id="tf">
+      <option value="1m">1 min</option><option value="5m" selected>5 min</option><option value="15m">15 min</option>
+      <option value="30m">30 min</option><option value="1h">1 hour</option>
+    </select>
+    <button id="go">Refresh</button>
+  </span>
+  <span class="grow"></span>
+  <span id="botDot" class="small muted"><span class="dot"></span>bot</span>
+  <span id="stamp" class="small muted">Loading...</span>
+</header>
+
+<!-- ═════════════ SIGNALS TAB ═════════════ -->
+<main id="tab-signals">
+  <div id="err"></div>
+  <div id="market" class="banner"></div>
+  <div class="card row" id="stats"></div>
+
+  <div class="card">
+    <h2>🎯 Final signal <span class="small muted">(all indicators + trend + fundamentals + news)</span></h2>
+    <div class="verdict" id="verdict"></div>
+  </div>
+
+  <div class="grid3" id="signals"></div>
+
+  <div class="card">
+    <h2>📈 Chart <span class="small muted" id="chartTitle"></span></h2>
+    <div class="charts">
+      <div id="cPrice" class="chart"></div>
+      <div id="cRsi" class="chart sm"></div>
+      <div id="cMacd" class="chart sm"></div>
+    </div>
+    <div class="small muted" style="margin-top:6px"><span style="color:#facc15">━</span> fast EMA &nbsp; <span style="color:#a78bfa">━</span> slow EMA &nbsp; RSI with 30/50/70 lines &nbsp; MACD (blue) / Signal (orange)</div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>🏦 Fundamental analysis</h2>
+      <div id="fundBias" style="margin-bottom:8px"></div>
+      <table id="fund"></table>
+    </div>
+    <div class="card">
+      <h2>🌍 Global markets</h2>
+      <table id="global"></table>
+      <h2 style="margin-top:16px">💰 ITM option premiums (live chain)</h2>
+      <table id="optTable"></table>
+    </div>
+  </div>
+</main>
+
+<!-- ═════════════ PAPER TAB ═════════════ -->
+<main id="tab-paper" class="hidden">
+  <div id="pBanner" class="banner"></div>
+  <div class="card row" id="pStats"></div>
+  <div class="card">
+    <h2>🦅 Weekly iron condor <span class="small muted">(runs alongside the daily trades)</span></h2>
+    <div id="pCondor"></div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h2>📈 Equity curve</h2>
+      <div id="cEquity" class="chart" style="height:260px"></div>
+    </div>
+    <div class="card">
+      <h2>⚡ Live now</h2>
+      <div id="pLive"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>📒 Trade history <span class="grow"></span>
+      <a class="btn" href="/api/paper/export/trades.csv">Download trades CSV</a>
+      <a class="btn" href="/api/paper/export/fills.csv">Fills CSV</a>
+      <a class="btn" href="/api/paper/export/signals.csv">Signals CSV</a>
+    </h2>
+    <div class="scroll"><table id="pTrades"></table></div>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h2>📅 Day by day</h2>
+      <table id="pDaily"></table>
+      <h2 style="margin-top:16px">⚙️ Settings</h2>
+      <div id="pSettings" class="kv"></div>
+    </div>
+    <div class="card">
+      <h2>🧾 Signal log <span class="small muted">(every candle: taken / skipped and why)</span></h2>
+      <div class="scroll"><table id="pSignals"></table></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>🪵 Bot activity log</h2>
+    <div class="scroll"><table id="pEvents"></table></div>
+  </div>
+</main>
+
+<!-- ═════════════ NEWS TAB ═════════════ -->
+<main id="tab-news" class="hidden">
+  <div class="card">
+    <h2>🧠 News & AI view <span class="grow"></span><button id="newsRefresh">Re-scan news now</button></h2>
+    <div id="newsBox"></div>
+  </div>
+  <div class="card">
+    <h2>🧠 ML model <span class="small muted">(learns from every past 5-min candle; retrains every evening)</span></h2>
+    <div id="mlBox" class="muted">Loading...</div>
+  </div>
+  <div class="card">
+    <h2>📰 Latest headlines</h2>
+    <table id="newsTable"></table>
+  </div>
+</main>
+
+<footer>
+  ⚠ For education and analysis only - this is not investment advice. Option buyers can lose the full premium.
+  Always confirm signals yourself and paper trade first. Data: Yahoo Finance (candles, may be delayed), NSE (option chain, FII/DII, VIX), public news feeds.
+</footer>
+
+<script>
+const $ = s => document.querySelector(s);
+const fmt = (v, d = 2) => v == null || isNaN(v) ? '-' : Number(v).toLocaleString('en-IN', {minimumFractionDigits: d, maximumFractionDigits: d});
+const inr = v => v == null ? '-' : (v < 0 ? '-' : '') + '₹' + Math.abs(Number(v)).toLocaleString('en-IN', {maximumFractionDigits: 0});
+const pn = v => `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${inr(v)}</span>`;
+const cls = a => (a || '').replace(' ', '');
+const label = a => ({CALL: 'BUY CALL (CE)', PUT: 'BUY PUT (PE)', WAIT: 'WAIT', 'NO TRADE': 'NO TRADE'}[a] || a);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+let charts = null, eqChart = null, tab = 'signals';
+
+/* ───────── tabs ───────── */
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  tab = t.dataset.tab;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  ['signals', 'paper', 'news'].forEach(n => $('#tab-' + n).classList.toggle('hidden', n !== tab));
+  $('#sigControls').style.visibility = tab === 'signals' ? 'visible' : 'hidden';
+  refresh();
+});
+
+/* ───────── signals ───────── */
+function levels(p) {
+  const o = p.option || {};
+  return `<div class="levels">
+    <div class="lv e"><span>Entry (spot)</span><b>${fmt(p.entry)}</b><em>premium ${fmt(o.premium_entry)}</em></div>
+    <div class="lv s"><span>Stop-loss</span><b>${fmt(p.sl)}</b><em>premium ${fmt(o.premium_sl)}</em></div>
+    <div class="lv t"><span>T1 (lock profit)</span><b>${fmt(p.t1)}</b><em>premium ${fmt(o.premium_t1)}</em></div>
+    <div class="lv t"><span>Final target</span><b>${fmt(p.target)}</b><em>premium ${fmt(o.premium_target)}</em></div>
+  </div>`;
+}
+
+function optBox(p) {
+  const o = p.option;
+  if (!o) return `<div class="opt muted">Option chain not available</div>`;
+  return `<div class="opt">
+    <div class="row" style="justify-content:space-between">
+      <div><div class="sym">${o.symbol}</div><div class="small muted">Expiry ${o.expiry} · ${o.days_to_expiry} days left</div></div>
+      <div style="text-align:right"><div class="small muted">Premium now</div><b style="font-size:18px">₹${fmt(o.ltp)}</b></div>
+    </div>
+    <div class="kv" style="margin-top:6px">
+      <span>Lot size</span><span>${o.lot}</span>
+      <span>Capital for 1 lot</span><span>${inr(o.capital_per_lot)}</span>
+      <span>1 lot risk / reward</span><span><span class="neg">${inr(o.risk_per_lot)}</span> / <span class="pos">${inr(o.reward_per_lot)}</span></span>
+      <span>Delta · IV · OI</span><span>${o.delta} · ${o.iv}% · ${fmt(o.oi, 0)}</span>
+      <span>Bid / Ask</span><span>${fmt(o.bid)} / ${fmt(o.ask)}</span>
+    </div>
+  </div>`;
+}
+
+function timingBox(t, rule) {
+  return `<div class="timing">
+    ${rule ? `<div>🟦 <b>How to enter:</b> ${rule}</div>` : ''}
+    <div>⏱ <b>When:</b> ${t.enter}</div>
+    <div>🚪 <b>Exit:</b> ${t.exit}</div>
+    <div class="small muted">Signal candle: ${t.signal_candle}</div>
+  </div>`;
+}
+
+function renderSignals(d) {
+  $('#err').style.display = 'none';
+  $('#stamp').textContent = `Updated ${d.generated_at} · last closed candle ${d.last_candle}`;
+  const m = $('#market'); m.textContent = '🕘 ' + d.market.msg; m.className = 'banner' + (d.market.state === 'OPEN' ? ' ok' : '');
+  const dc = d.day_change, nb = d.news || {};
+  $('#stats').innerHTML = `
+    <div class="stat"><span>${d.symbol} spot (${d.spot_source})</span><b>${fmt(d.spot)}</b></div>
+    <div class="stat"><span>Change today</span><b class="${dc >= 0 ? 'pos' : 'neg'}">${dc == null ? '-' : (dc > 0 ? '+' : '') + dc + '%'}</b></div>
+    <div class="stat"><span>ATR (${d.tf})</span><b>${fmt(d.atr)}</b></div>
+    <div class="stat"><span>Lot size</span><b>${d.lot ?? '-'}</b></div>
+    <div class="stat"><span>Expiry</span><b>${d.chain ? d.chain.expiry : '-'}</b></div>
+    <div class="stat"><span>${d.htf_tf} / daily trend</span><b>${d.verdict.htf_trend} / ${d.verdict.daily_trend}</b></div>
+    <div class="stat"><span>Fundamental bias</span><b>${d.fundamental.bias}</b></div>
+    <div class="stat"><span>News bias</span><b>${nb.bias || '-'}</b></div>
+    <div class="stat"><span>Supertrend</span><b class="${d.verdict.supertrend === 'CALL' ? 'pos' : 'neg'}">${d.verdict.supertrend === 'CALL' ? 'Up ▲' : 'Down ▼'}</b></div>
+    ${d.prices_estimated ? `<div class="stat neg" style="max-width:420px">NSE unreachable - option premiums are ESTIMATED (Black-Scholes + India VIX), spot from Yahoo</div>` : ''}`;
+
+  const v = d.verdict, vc = cls(v.action);
+  $('#verdict').innerHTML = `
+    <div>
+      <div class="big ${vc}" style="padding:6px 12px;border-radius:10px;display:inline-block">${label(v.action)}</div>
+      <div style="margin-top:10px">Confidence <b>${v.confidence}%</b> · ${v.agree}/3 indicators agree with ${v.side}</div>
+      <div class="bar"><i style="width:${v.confidence}%;background:${v.side === 'CALL' ? 'var(--green)' : 'var(--red)'}"></i></div>
+      <div class="small muted">Technical alignment ${v.tech_votes[v.side]} / 4.29 needed (max 4.4). Rules from the 60-day backtest: all indicators + 15m and daily trend aligned, at least 2/3 indicators agree, Supertrend agrees. News and fundamentals can only block a trade.</div>
+      ${v.blockers && v.blockers.length ? `<div class="small" style="margin-top:6px"><b>Blocked because:</b><ul>${v.blockers.map(b => `<li>${esc(b)}</li>`).join('')}</ul></div>` : ''}
+      <div class="small" style="margin-top:6px"><b>All factors:</b></div><ul class="small">${v.reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+    </div>
+    <div>
+      ${v.action === 'NO TRADE' ? `<div class="banner">No clean setup right now. The ${v.side} plan below is for reference only - wait for confirmation.</div>` : ''}
+      <div class="small muted" style="margin-top:6px">${esc(v.plan.sl_basis || '')}</div>
+      ${levels(v.plan)}
+      <div class="small muted">Risk: ${fmt(v.plan.risk_pts)} spot points · risk:reward 1:${d.config.rr}</div>
+      ${optBox(v.plan)}
+      ${timingBox(v.timing, v.plan.entry_rule)}
+    </div>`;
+
+  $('#signals').innerHTML = d.signals.map(s => `
+    <div class="card">
+      <h2>${s.name} <span class="grow"></span><span class="pill ${cls(s.action)}">${label(s.action)}</span></h2>
+      <div class="small">Strength: <b class="${s.strength}">${s.strength}</b> · Direction: <b class="${s.direction === 'CALL' ? 'pos' : 'neg'}">${s.direction === 'CALL' ? 'Bullish ▲' : 'Bearish ▼'}</b></div>
+      <div class="kv" style="margin-top:8px">
+        <span>Price now</span><span><b>${fmt(d.spot)}</b></span>
+        ${Object.entries(s.values).map(([k, val]) => `<span>${k}</span><span>${typeof val === 'number' ? fmt(val) : val}</span>`).join('')}
+        ${s.cross ? `<span>Last cross</span><span>${s.cross.time} @ ${fmt(s.cross.price)} (${s.cross.dir}, ${s.cross.bars_ago} candles ago)</span>` : ''}
+      </div>
+      <ul class="small">${s.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+      ${levels(s.plan)}
+      <div class="small muted">${s.plan.sl_basis} · risk ${fmt(s.plan.risk_pts)} pts · R:R 1:${d.config.rr}</div>
+      ${optBox(s.plan)}
+      ${timingBox(s.timing, s.plan.entry_rule)}
+    </div>`).join('');
+
+  const f = d.fundamental;
+  $('#fundBias').innerHTML = `Bias: <span class="pill ${f.bias}">${f.bias}</span> <span class="small muted">score ${f.score > 0 ? '+' : ''}${f.score}</span>`;
+  $('#fund').innerHTML = `<tr><th>Measure</th><th>Value</th><th>Meaning</th><th class="num">Pts</th></tr>` +
+    f.items.map(i => `<tr><td>${esc(i.label)}${i.why ? `<div class="small muted">${esc(i.why)}</div>` : ''}</td><td>${esc(i.value)}</td><td>${esc(i.verdict)}</td>
+      <td class="num ${i.pts > 0 ? 'pos' : i.pts < 0 ? 'neg' : 'muted'}">${i.pts > 0 ? '+' : ''}${i.pts}</td></tr>`).join('');
+  $('#global').innerHTML = `<tr><th>Market</th><th class="num">Last</th><th class="num">Change</th><th>Effect on India</th></tr>` +
+    f.global.map(g => `<tr><td>${g.label}</td><td class="num">${fmt(g.last)}</td><td class="num ${g.chg >= 0 ? 'pos' : 'neg'}">${g.chg > 0 ? '+' : ''}${g.chg}%</td>
+      <td class="${g.impact === 'Positive' ? 'pos' : g.impact === 'Negative' ? 'neg' : 'muted'}">${g.impact}</td></tr>`).join('');
+  const rows = ['CE', 'PE'].map(k => d.options[k]).filter(Boolean);
+  $('#optTable').innerHTML = rows.length ? `<tr><th>Option</th><th class="num">Premium</th><th class="num">1 lot</th><th class="num">Delta</th><th class="num">IV</th><th class="num">OI</th></tr>` +
+    rows.map(o => `<tr><td><b>${o.strike} ${o.kind}</b><div class="small muted">${o.expiry}</div></td><td class="num">₹${fmt(o.ltp)}</td>
+      <td class="num">${inr(o.ltp * d.lot)}</td><td class="num">${o.delta}</td><td class="num">${o.iv}%</td><td class="num">${fmt(o.oi, 0)}</td></tr>`).join('')
+    : '<tr><td class="muted">Option chain not available</td></tr>';
+  drawCharts(d);
+}
+
+function mkChart(el, h) {
+  return LightweightCharts.createChart(el, {
+    height: h, layout: {background: {color: 'transparent'}, textColor: '#8b98a9'},
+    grid: {vertLines: {color: '#1f2733'}, horzLines: {color: '#1f2733'}},
+    timeScale: {timeVisible: true, secondsVisible: false, borderColor: '#2a3342'},
+    rightPriceScale: {borderColor: '#2a3342', minimumWidth: 80}, crosshair: {mode: 0},
+  });
+}
+
+function drawCharts(d) {
+  if (typeof LightweightCharts === 'undefined') { $('#chartTitle').textContent = '(chart library did not load - check internet)'; return; }
+  if (!charts) {
+    const p = mkChart($('#cPrice'), 300), r = mkChart($('#cRsi'), 130), m = mkChart($('#cMacd'), 130);
+    charts = {
+      p, r, m,
+      candle: p.addCandlestickSeries({upColor: '#22c55e', downColor: '#ef4444', borderVisible: false, wickUpColor: '#22c55e', wickDownColor: '#ef4444'}),
+      ef: p.addLineSeries({color: '#facc15', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false}),
+      es: p.addLineSeries({color: '#a78bfa', lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false}),
+      rsi: r.addLineSeries({color: '#60a5fa', lineWidth: 1.5, priceLineVisible: false,
+        autoscaleInfoProvider: o => { const a = o(); return {priceRange: {minValue: Math.min(20, a?.priceRange?.minValue ?? 20), maxValue: Math.max(80, a?.priceRange?.maxValue ?? 80)}}; }}),
+      hist: m.addHistogramSeries({priceLineVisible: false, lastValueVisible: false}),
+      macd: m.addLineSeries({color: '#60a5fa', lineWidth: 1.5, priceLineVisible: false}),
+      sig: m.addLineSeries({color: '#fb923c', lineWidth: 1.5, priceLineVisible: false}),
+      lines: [],
+    };
+    [30, 50, 70].forEach(v => charts.rsi.createPriceLine({price: v, color: v === 50 ? '#64748b' : '#475569', lineWidth: 1, lineStyle: 2, axisLabelVisible: false}));
+    const all = [p, r, m];
+    all.forEach(c => c.timeScale().subscribeVisibleLogicalRangeChange(rg => { if (!rg) return; all.forEach(o => o !== c && o.timeScale().setVisibleLogicalRange(rg)); }));
+    new ResizeObserver(() => all.forEach((c, i) => c.applyOptions({width: [$('#cPrice'), $('#cRsi'), $('#cMacd')][i].clientWidth}))).observe($('#cPrice'));
+  }
+  const c = d.chart, T = c.t;
+  const ser = arr => T.map((t, i) => ({time: t, value: arr[i]})).filter(x => x.value != null);
+  charts.candle.setData(T.map((t, i) => ({time: t, open: c.o[i], high: c.h[i], low: c.l[i], close: c.c[i]})));
+  charts.ef.setData(ser(c.ema_f)); charts.es.setData(ser(c.ema_s));
+  charts.rsi.setData(ser(c.rsi));
+  charts.macd.setData(ser(c.macd)); charts.sig.setData(ser(c.macd_sig));
+  charts.hist.setData(T.map((t, i) => ({time: t, value: c.macd_hist[i], color: c.macd_hist[i] >= 0 ? 'rgba(34,197,94,.6)' : 'rgba(239,68,68,.6)'})));
+  charts.lines.forEach(l => charts.candle.removePriceLine(l));
+  const pl = d.verdict.plan;
+  charts.lines = [
+    charts.candle.createPriceLine({price: pl.entry, color: '#60a5fa', lineWidth: 1, lineStyle: 2, title: 'Entry'}),
+    charts.candle.createPriceLine({price: pl.sl, color: '#ef4444', lineWidth: 1, lineStyle: 2, title: 'SL'}),
+    charts.candle.createPriceLine({price: pl.target, color: '#22c55e', lineWidth: 1, lineStyle: 2, title: 'Target'}),
+  ];
+  $('#chartTitle').textContent = `${d.symbol} · ${d.tf} · EMA ${d.config.ema_fast}/${d.config.ema_slow} · lines show the final ${d.verdict.side} plan`;
+}
+
+async function loadSignals() {
+  const sym = ($('#custom').value.trim() || $('#sym').value).toUpperCase();
+  $('#stamp').textContent = `Loading ${sym}...`;
+  try {
+    const r = await fetch(`/api/analysis?symbol=${encodeURIComponent(sym)}&tf=${$('#tf').value}`);
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    renderSignals(d);
+  } catch (e) {
+    $('#err').style.display = 'block';
+    $('#err').textContent = `Could not load data for ${sym}: ${e.message}`;
+    $('#stamp').textContent = 'Error';
+  }
+}
+
+/* ───────── paper trading ───────── */
+function botDot(d) {
+  const live = (d.status || '').startsWith('live');
+  $('#botDot').innerHTML = `<span class="dot ${live ? 'live' : ''}"></span>bot: ${esc(d.status)}`;
+}
+
+async function closeTrade(id, btn) {
+  if (!confirm(`Close trade #${id} now at the current price?`)) return;
+  btn.disabled = true; btn.textContent = 'Closing...';
+  const r = await fetch(`/api/paper/close/${id}`, {method: 'POST', headers: {'X-Requested-With': 'board'}}).then(r => r.json()).catch(() => ({}));
+  btn.textContent = r.ok ? 'Closed' : 'Failed';
+  loadPaper();
+}
+
+async function cancelOrder(sym, btn) {
+  if (!confirm(`Cancel the armed ${sym} order?`)) return;
+  btn.disabled = true; btn.textContent = 'Cancelling...';
+  const r = await fetch(`/api/paper/cancel/${sym}`, {method: 'POST', headers: {'X-Requested-With': 'board'}}).then(r => r.json()).catch(() => ({}));
+  btn.textContent = r.ok ? 'Cancelled' : 'Failed';
+  loadPaper();
+}
+
+function renderCondor(c) {
+  if (!c) { $('#pCondor').textContent = 'Condor data not available.'; return; }
+  const st = c.settings || {};
+  let html = `<div class="row">
+      <div class="stat"><span>Status</span><b class="${c.enabled ? 'pos' : ''}">${c.enabled ? 'ON' : 'OFF'}</b></div>
+      <div class="stat"><span>Closed condors</span><b>${c.closed}</b></div>
+      <div class="stat"><span>Wins</span><b>${c.wins}</b></div>
+      <div class="stat"><span>Net P&L</span><b>${pn(c.net)}</b></div>
+      <div class="stat"><span>Setup</span><b>short ±${st.short} · wing ${st.wing} · stop ${st.sl}x credit · ${st.lots} lot</b></div>
+    </div>`;
+  const o = c.open;
+  if (o) {
+    html += `<p><b>Open #${o.id}</b> · expiry ${o.expiry} · opened ${o.entry_time} (NIFTY ${fmt(o.entry_spot)}) · credit <b>${o.credit}</b> pts ·
+      P&L now <b>${pn(o.pnl || 0)}</b> · stop at ${inr(o.stop_at)}</p>
+      <table><tr><th>Leg</th><th class="num">Strike</th><th class="num">Entry ₹</th><th class="num">Now ₹</th></tr>` +
+      o.legs.map(l => `<tr><td><span class="pill ${l.qty < 0 ? 'PUT' : 'CALL'}">${l.qty < 0 ? 'SELL' : 'BUY'}</span> ${l.kind}</td><td class="num">${l.strike}</td><td class="num">${fmt(l.entry)}</td><td class="num">${l.now != null ? fmt(l.now) : '-'}</td></tr>`).join('') + `</table>`;
+  } else {
+    html += `<p class="muted">No open condor. The next one opens between 3:00 and 3:20 PM (normally on weekly expiry day, into next week's expiry).</p>`;
+  }
+  if ((c.history || []).length) {
+    html += `<table><tr><th>#</th><th>Expiry</th><th>Opened</th><th>Closed</th><th>Reason</th><th class="num">Credit</th><th class="num">Closed at</th><th class="num">Net P&L</th></tr>` +
+      c.history.map(h => `<tr><td>${h.id}</td><td>${h.expiry}</td><td class="small">${h.entry_time}</td><td class="small">${h.exit_time || 'OPEN'}</td><td class="small">${h.exit_reason || ''}</td><td class="num">${h.credit}</td><td class="num">${h.exit_cost ?? '-'}</td><td class="num">${pn(h.net_pnl)}</td></tr>`).join('') + `</table>`;
+  }
+  $('#pCondor').innerHTML = html;
+}
+
+function renderPaper(d) {
+  const s = d.stats;
+  botDot(d);
+  $('#stamp').textContent = `Bot heartbeat ${d.last_tick || '-'}`;
+  $('#pBanner').className = 'banner' + (d.status.startsWith('live') ? ' ok' : '');
+  $('#pBanner').innerHTML = `🤖 <b>${esc(d.status)}</b> · symbols ${d.symbols.join(', ')} (${d.tf}) · paper trading start: ${d.start_at} IST · Telegram: ${d.telegram ? 'on' : 'off'}
+    · feed (${esc(d.feed.source || 'NSE')}): ${Object.entries(d.feed.spots).map(([k, v]) => `${k} ${fmt(v)}`).join(', ')}${d.feed.errors ? ` · <span class="neg">feed errors ${d.feed.errors}</span>` : ''}`;
+  $('#pStats').innerHTML = `
+    <div class="stat"><span>Equity</span><b>${inr(s.equity)}</b></div>
+    <div class="stat"><span>Total return</span><b class="${s.return_pct >= 0 ? 'pos' : 'neg'}">${s.return_pct > 0 ? '+' : ''}${s.return_pct}%</b></div>
+    <div class="stat"><span>Today P&L</span><b>${pn(d.pnl_today)}</b></div>
+    <div class="stat"><span>Starting capital</span><b>${inr(s.start_capital)}</b></div>
+    <div class="stat"><span>Free cash</span><b>${inr(s.cash)}</b></div>
+    <div class="stat"><span>Closed trades</span><b>${s.trades}</b></div>
+    <div class="stat"><span>Win rate</span><b>${s.win_rate}%</b></div>
+    <div class="stat"><span>Avg win / loss</span><b><span class="pos">${inr(s.avg_win)}</span> / <span class="neg">${inr(s.avg_loss)}</span></b></div>
+    <div class="stat"><span>Profit factor</span><b>${s.profit_factor ?? '-'}</b></div>
+    <div class="stat"><span>Max drawdown</span><b>${s.max_drawdown_pct}%</b></div>
+    <div class="stat"><span>Charges paid</span><b>${inr(s.charges)}</b></div>`;
+
+  const open = d.open.map(t => `<tr><td><b>#${t.id} ${t.symbol} ${t.strike} ${t.kind}</b><div class="small muted">${t.entry_time}</div></td>
+      <td class="num">${t.qty_open}</td><td class="num">₹${fmt(t.entry_price)}</td><td class="num">₹${fmt(t.mark)}</td><td class="num">${pn(t.live_pnl)}</td>
+      <td class="small">spot ${fmt(t.spot)}<br>SL ${fmt(t.spot_sl)} · T1 ${fmt(t.spot_t1)} ${t.t1_done ? '✓' : ''} · TGT ${fmt(t.spot_target)}</td>
+      <td><button class="btn-close" onclick="closeTrade(${t.id}, this)">Close now</button></td></tr>`).join('');
+  const pend = d.pending.map(p => `<tr><td><b>${p.symbol} ${p.side}</b> ${p.opt.symbol}</td><td colspan="5" class="small">waiting for spot ${p.side === 'CALL' ? '≥' : '≤'} <b>${fmt(p.plan.entry)}</b> until ${p.expires} · conf ${p.conf}%</td>
+      <td><button class="btn-close" onclick="cancelOrder('${p.symbol}', this)">Cancel</button></td></tr>`).join('');
+  $('#pLive').innerHTML = (open || pend) ? `<table><tr><th>Position</th><th class="num">Qty</th><th class="num">Entry</th><th class="num">Now</th><th class="num">P&L</th><th>Levels</th><th></th></tr>${open}${pend}</table>`
+    : `<div class="muted">No open positions or armed orders right now.${d.intraday_enabled === false ? ' Intraday option buying is paused - the weekly condor is the main strategy.' : ''}</div>`;
+  renderCondor(d.condor);
+
+  $('#pTrades').innerHTML = `<tr><th>#</th><th>Symbol</th><th>Side</th><th>Option</th><th class="num">Qty</th><th>Entry time</th><th class="num">Entry ₹</th><th class="num">Exit ₹</th><th>Exit time</th><th>Exit reason</th><th class="num">Charges</th><th class="num">Net P&L</th><th class="num">Conf</th></tr>` +
+    (d.trades.map(t => `<tr><td>${t.id}</td><td>${t.symbol}</td><td><span class="pill ${t.side}">${t.side}</span></td><td>${t.strike} ${t.kind}<div class="small muted">${t.expiry}</div></td>
+      <td class="num">${t.lots}×${t.lot_size}</td><td class="small">${t.entry_time}</td><td class="num">${fmt(t.entry_price)}</td><td class="num">${fmt(t.avg_exit_price)}</td>
+      <td class="small">${t.exit_time || '<b>OPEN</b>'}</td><td class="small">${esc(t.exit_reason || '')}</td><td class="num">${inr(t.charges)}</td><td class="num">${pn(t.net_pnl)}</td><td class="num">${t.confidence}%</td></tr>`).join('')
+      || '<tr><td colspan="13" class="muted">No trades yet.</td></tr>');
+
+  $('#pDaily').innerHTML = `<tr><th>Day</th><th class="num">Trades</th><th class="num">Wins</th><th class="num">Charges</th><th class="num">Net P&L</th></tr>` +
+    (d.daily.map(r => `<tr><td>${r.day}</td><td class="num">${r.trades}</td><td class="num">${r.wins}</td><td class="num">${inr(r.charges)}</td><td class="num">${pn(r.net_pnl)}</td></tr>`).join('')
+      || '<tr><td colspan="5" class="muted">No closed trades yet.</td></tr>');
+  const st = d.settings;
+  $('#pSettings').innerHTML = `<span>Starting capital</span><span>${inr(st.capital)}</span><span>Risk per trade</span><span>${st.risk_per_trade * 100}% of equity</span>
+    <span>Max trades / day</span><span>${st.max_trades_day}</span><span>Max open positions</span><span>${st.max_open}</span>
+    <span>Daily loss limit</span><span>${st.daily_loss_limit * 100}%</span><span>Min confidence</span><span>${st.min_conf}%</span>
+    <span>Exits</span><span>SL 1.2 x ATR · at T1 stop moves to entry then trails 1 x ATR · target 2R · opposite signal · 3:15 PM</span>
+    <span>Fills</span><span>buy at ask, sell at bid, with brokerage + STT + GST + exchange charges</span>`;
+
+  $('#pSignals').innerHTML = `<tr><th>Time</th><th>Symbol</th><th>Candle</th><th>Signal</th><th class="num">Conf</th><th>Decision</th><th>Why</th></tr>` +
+    (d.signals.map(s => `<tr><td class="small">${s.ts.slice(5)}</td><td>${s.symbol}</td><td class="small">${s.candle}</td><td><span class="pill ${cls(s.action)}">${s.action}</span></td>
+      <td class="num">${s.confidence}%</td><td><b>${s.decision}</b></td><td class="small">${esc(s.reason)}</td></tr>`).join('')
+      || '<tr><td colspan="7" class="muted">No signals logged yet (the bot logs one per closed candle during market hours).</td></tr>');
+  $('#pEvents').innerHTML = d.events.map(e => `<tr><td class="small" style="white-space:nowrap">${e.ts}</td><td class="small ${e.level === 'ERROR' ? 'neg' : 'muted'}">${e.level}</td><td class="small">${esc(e.msg)}</td></tr>`).join('')
+    || '<tr><td class="muted">No activity yet.</td></tr>';
+
+  if (typeof LightweightCharts !== 'undefined') {
+    if (!eqChart) {
+      eqChart = mkChart($('#cEquity'), 260);
+      eqChart.series = eqChart.addAreaSeries({lineColor: '#60a5fa', topColor: 'rgba(96,165,250,.35)', bottomColor: 'rgba(96,165,250,0)', lineWidth: 2});
+      new ResizeObserver(() => eqChart.applyOptions({width: $('#cEquity').clientWidth})).observe($('#cEquity'));
+    }
+    const pts = [], seen = new Set();
+    d.equity_curve.forEach(r => { const t = Math.floor(Date.parse(r.ts.replace(' ', 'T') + 'Z') / 1000); if (!seen.has(t)) { seen.add(t); pts.push({time: t, value: r.equity}); } });
+    if (!pts.length) pts.push({time: Math.floor(Date.now() / 1000), value: s.equity});
+    eqChart.series.setData(pts);
+  }
+}
+
+async function loadPaper() {
+  try {
+    const d = await fetch('/api/paper').then(r => r.json());
+    if (d.error) throw new Error(d.error);
+    renderPaper(d);
+  } catch (e) { $('#pBanner').textContent = 'Could not load paper trading data: ' + e.message; }
+}
+
+/* ───────── news ───────── */
+function renderNews(n) {
+  $('#stamp').textContent = `News scanned ${n.updated || '-'}`;
+  $('#newsBox').innerHTML = `
+    <div class="row">
+      <div class="stat"><span>News bias</span><b><span class="pill ${n.bias}">${n.bias}</span></b></div>
+      <div class="stat"><span>Score (-1 to +1)</span><b>${n.score > 0 ? '+' : ''}${n.score}</b></div>
+      <div class="stat"><span>Event risk</span><b class="${n.risk === 'HIGH' ? 'neg' : n.risk === 'MEDIUM' ? '' : 'pos'}">${n.risk}</b></div>
+      <div class="stat"><span>New trades blocked?</span><b class="${n.block_new_trades ? 'neg' : 'pos'}">${n.block_new_trades ? 'YES' : 'No'}</b></div>
+      <div class="stat"><span>Engine</span><b style="font-size:14px">${esc(n.source)}</b></div>
+    </div>
+    <p>${esc(n.summary)}</p>
+    ${n.events && n.events.length ? `<b>Key events</b><ul>${n.events.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : ''}
+    ${n.error ? `<div class="banner">${esc(n.error)}</div>` : ''}
+    ${!n.gemini_enabled ? `<div class="banner" style="margin-top:8px">Gemini AI is off - using the keyword scanner. Add <code>GEMINI_API_KEY=your_key</code> to the .env file and restart to switch on AI analysis.</div>` : ''}`;
+  $('#newsTable').innerHTML = `<tr><th>Time (IST)</th><th>Headline</th></tr>` +
+    (n.headlines || []).map(h => `<tr><td class="small" style="white-space:nowrap">${h.time}</td><td>${h.link ? `<a href="${esc(h.link)}" target="_blank" rel="noopener" style="color:var(--text)">${esc(h.title)}</a>` : esc(h.title)}</td></tr>`).join('');
+}
+
+function renderML(m) {
+  if (!m || !m.trained_at) { $('#mlBox').textContent = 'Model not trained yet - it trains automatically when the bot starts.'; return; }
+  const pct = v => v == null ? '-' : (v * 100).toFixed(1) + '%';
+  const tiers = m.win_rate_by_size_tier || [];
+  $('#mlBox').innerHTML = `<div class="row">
+      <div class="stat"><span>Lot sizing</span><b class="">fixed (ML watch-only)</b></div>
+      <div class="stat"><span>Extra filter vote</span><b>${m.enabled ? 'ON' : 'OFF (needs AUC 0.53+)'}</b></div>
+      <div class="stat"><span>Model</span><b>${esc(m.kind || 'logistic')}</b></div>
+      <div class="stat"><span>Test score (AUC)</span><b>${m.test_auc}</b></div>
+      <div class="stat"><span>Normal win rate</span><b>${pct(m.base_win_rate)}</b></div>
+      <div class="stat"><span>Training examples</span><b>${fmt(m.samples, 0)}</b></div>
+    </div>
+    <p class="small muted">Trained ${m.trained_at} on data from ${m.date_range[0]} to ${m.date_range[1]}. Retrains every evening at 3:35 PM with the new day's candles.
+    The model ranks every setup. Bottom 25% = skip, middle = normal size, top 50-80% = 2x, top 20% = 3x.
+    Hard caps always apply: max 5% of equity at risk and 45% of equity in one trade.</p>
+    <table><tr><th>Size tier</th><th class="num">Win rate on unseen recent days</th></tr>
+    ${tiers.map(t => `<tr><td>${t.size}</td><td class="num">${pct(t.win_rate)}</td></tr>`).join('')}</table>`;
+}
+
+async function loadNews(force) {
+  fetch('/api/ml').then(r => r.json()).then(renderML).catch(() => {});
+  try { renderNews(await fetch('/api/news' + (force ? '?refresh=1' : '')).then(r => r.json())); }
+  catch (e) { $('#newsBox').textContent = 'Could not load news: ' + e.message; }
+}
+
+/* ───────── refresh loop ───────── */
+function refresh() {
+  if (tab === 'signals') loadSignals();
+  else if (tab === 'paper') loadPaper();
+  else loadNews();
+}
+$('#go').onclick = loadSignals;
+$('#sym').onchange = () => { $('#custom').value = ''; loadSignals(); };
+$('#tf').onchange = loadSignals;
+$('#custom').onkeydown = e => { if (e.key === 'Enter') loadSignals(); };
+$('#newsRefresh').onclick = () => { $('#newsBox').textContent = 'Scanning...'; loadNews(true); };
+setInterval(() => { if (tab === 'signals') loadSignals(); }, 30000);
+setInterval(() => { if (tab === 'paper') loadPaper(); }, 3000);
+setInterval(() => { if (tab === 'news') loadNews(); }, 60000);
+setInterval(() => fetch('/api/paper').then(r => r.json()).then(botDot).catch(() => {}), 15000);
+refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+.env
+__pycache__/
+*.pyc
+*.csv
+venv/
+dashboard/data/
+dashboard/data_test/
+logs/
+.cache/
+.cache_flex/
+.claude/settings.local.json
+
+# research / backtest scripts - kept local, not published (reveal the tuned strategy)
+dashboard/backtest.py
+dashboard/bt_real.py
+dashboard/bt_filters.py
+dashboard/bt_winrate.py
+dashboard/bt_fast.py
+dashboard/bt_smart.py
+dashboard/ml_lab.py
+dashboard/strat_lab.py
+dashboard/daily_lab.py
+dashboard/intraday_zoo.py
+dashboard/bt_puts.py
+dashboard/bt_*.py
