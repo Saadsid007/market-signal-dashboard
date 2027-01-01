@@ -1,0 +1,24 @@
+# Starts the bot again if its chain of runs ever breaks. Does nothing while the bot is running.
+name: Watchdog
+
+on:
+  schedule:
+    - cron: "40 2,3,4,9 * * *"     # 08:10, 09:10, 10:10 and 15:10 IST
+  workflow_dispatch: {}
+
+permissions:
+  actions: write
+
+jobs:
+  check:
+    if: ${{ !github.event.repository.private }}     # only where the bot actually runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          n=$(gh run list --workflow bot.yml --limit 20 --json status -q '[.[]|select(.status!="completed")]|length')
+          if [ "${n:-0}" -gt 0 ]; then echo "Bot is running."; else echo "Bot is down - starting it."; gh workflow run bot.yml; fi
+          for id in $(gh run list --workflow watchdog.yml --limit 60 --json databaseId,status -q '[.[]|select(.status=="completed")][5:][]|.databaseId'); do gh run delete "$id" || true; done

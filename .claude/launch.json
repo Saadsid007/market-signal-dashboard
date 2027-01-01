@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "signal-board",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["dashboard/app.py", "--test"],
+      "port": 8050
+    }
+  ]
+}
